@@ -89,7 +89,8 @@ export default function Home() {
 
   useEffect(() => {
     api.get('/matches').then((res) => {
-      setMatches(res.data)
+      const data = res.data
+      setMatches(Array.isArray(data) ? data : [])
     }).finally(() => setLoading(false))
   }, [])
 

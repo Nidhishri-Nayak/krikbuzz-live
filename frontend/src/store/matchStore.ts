@@ -60,8 +60,9 @@ export const useMatchStore = create<MatchState>((set, get) => ({
   },
 
   setBalls: (balls) => {
-    const maxSeq = balls.length > 0 ? Math.max(...balls.map((b) => b.seq)) : 0
-    set({ balls, lastSeq: maxSeq })
+    const safeBalls = Array.isArray(balls) ? balls : []
+    const maxSeq = safeBalls.length > 0 ? Math.max(...safeBalls.map((b) => b.seq)) : 0
+    set({ balls: safeBalls, lastSeq: maxSeq })
   },
 
   setActiveFans: (count) => set({ activeFans: count }),
