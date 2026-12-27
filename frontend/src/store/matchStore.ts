@@ -123,21 +123,29 @@ function normalizeInnings(raw: any): NormalizedInnings {
 export function normalizeMatchData(raw: any): NormalizedMatch | null {
   if (!raw) return null
 
-  // Format 1: { match: {...}, state: {...}, viewers: N }
-  // Format 2: { id, title, teams, status, ... } flat
+  // The API returns: { match: { id, title, teams, oversPerInnings }, state: { innings, currentInnings, ... }, viewers }
   const matchMeta = raw.match ?? raw
   const state = raw.state ?? raw
 
-  const teams = matchMeta.teams ?? state.teams ?? []
-  const innings = Array.isArray(state.innings) ? state.innings.map(normalizeInnings) : []
-  const currentInn = state.currentInnings ?? state.current_innings ?? 1
-  const target = state.target ?? null
+  // Teams array
+  const teams: string[] = Array.isArray(matchMeta.teams) ? matchMeta.teams
+    : Array.isArray(state.teams) ? state.teams
+    : ['Mumbai Mavericks', 'Chennai Chargers']
+
+  const team1 = teams[0] || 'Mumbai Mavericks'
+  const team2 = teams[1] || 'Chennai Chargers'
+  const title = matchMeta.title || `${team1} vs ${team2}`
+
+  // Innings
+  const rawInnings = Array.isArray(state.innings) ? state.innings
+    : Array.isArray(raw.innings) ? raw.innings
+    : []
+  const innings = rawInnings.map(normalizeInnings)
+
+  const currentInnings = state.currentInnings ?? state.current_innings ?? raw.currentInnings ?? 1
+  const target = state.target ?? raw.target ?? null
   const rrr = state.requiredRunRate ?? state.required_run_rate ?? null
   const result = state.result ?? raw.result ?? null
-
-  const team1 = teams[0] ?? matchMeta.team1?.name ?? 'Mumbai Mavericks'
-  const team2 = teams[1] ?? matchMeta.team2?.name ?? 'Chennai Chargers'
-  const title = matchMeta.title ?? `${team1} vs ${team2}`
 
   return {
     id: matchMeta.id ?? 'demo',
@@ -145,8 +153,8 @@ export function normalizeMatchData(raw: any): NormalizedMatch | null {
     team1,
     team2,
     status: result !== null ? 'completed' : 'live',
-    overs_per_innings: matchMeta.oversPerInnings ?? matchMeta.overs_per_innings ?? 20,
-    current_innings: currentInn,
+    overs_per_innings: matchMeta.oversPerInnings ?? matchMeta.overs_per_innings ?? state.oversPerInnings ?? 10,
+    current_innings: currentInnings,
     result,
     innings,
     target,
@@ -178,8 +186,13 @@ export const useMatchStore = create<MatchState>((set, get) => ({
   connectionStatus: 'disconnected',
 
   setMatch: (raw) => {
-    const m = normalizeMatchData(raw)
-    if (m) set({ match: m })
+    if (!raw) return
+    try {
+      const m = normalizeMatchData(raw)
+      if (m) set({ match: m })
+    } catch (e) {
+      console.error('setMatch error', e)
+    }
   },
 
   addBall: (raw) => {
