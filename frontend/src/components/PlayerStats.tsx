@@ -1,73 +1,42 @@
 import { useMatchStore } from '../store/matchStore'
 import { User, Target } from 'lucide-react'
 
-interface BatsmanStat {
-  name: string
-  runs: number
-  balls: number
-  fours: number
-  sixes: number
-}
-
-interface BowlerStat {
-  name: string
-  wickets: number
-  runs: number
-  overs: number
-}
-
 export default function PlayerStats() {
   const { balls, match } = useMatchStore()
+  if (!match) return null
 
-  if (!match || balls.length === 0) return null
+  const safeBalls = Array.isArray(balls) ? balls : []
+  if (safeBalls.length === 0) return null
 
-  const currentInn = match.current_innings
-  const innBalls = balls.filter((b) => b.innings === currentInn)
+  const currentInn = match.current_innings || 1
+  const innBalls = safeBalls.filter((b) => b.innings === currentInn)
 
-  // Build batsman stats
-  const batsmanMap: Record<string, BatsmanStat> = {}
+  const batsmanMap: Record<string, { name: string; runs: number; balls: number; fours: number; sixes: number }> = {}
   for (const b of innBalls) {
     if (!b.batsman) continue
-    if (!batsmanMap[b.batsman]) {
-      batsmanMap[b.batsman] = { name: b.batsman, runs: 0, balls: 0, fours: 0, sixes: 0 }
-    }
+    if (!batsmanMap[b.batsman]) batsmanMap[b.batsman] = { name: b.batsman, runs: 0, balls: 0, fours: 0, sixes: 0 }
     if (b.is_legal) {
       batsmanMap[b.batsman].balls += 1
-      batsmanMap[b.batsman].runs += b.runs_off_bat
+      batsmanMap[b.batsman].runs += b.runs_off_bat || 0
       if (b.is_boundary) batsmanMap[b.batsman].fours += 1
       if (b.is_six) batsmanMap[b.batsman].sixes += 1
     }
   }
 
-  // Build bowler stats
-  const bowlerMap: Record<string, BowlerStat> = {}
+  const bowlerMap: Record<string, { name: string; wickets: number; runs: number; balls: number }> = {}
   for (const b of innBalls) {
     if (!b.bowler) continue
-    if (!bowlerMap[b.bowler]) {
-      bowlerMap[b.bowler] = { name: b.bowler, wickets: 0, runs: 0, overs: 0 }
-    }
-    bowlerMap[b.bowler].runs += b.total_runs
+    if (!bowlerMap[b.bowler]) bowlerMap[b.bowler] = { name: b.bowler, wickets: 0, runs: 0, balls: 0 }
+    bowlerMap[b.bowler].runs += b.total_runs || 0
+    if (b.is_legal) bowlerMap[b.bowler].balls += 1
     if (b.is_wicket) bowlerMap[b.bowler].wickets += 1
   }
 
-  // Calculate overs for each bowler
-  for (const bowler of Object.values(bowlerMap)) {
-    const bowlerBalls = innBalls.filter((b) => b.bowler === bowler.name && b.is_legal)
-    const legal = bowlerBalls.length
-    bowler.overs = Math.floor(legal / 6) + (legal % 6) / 10
-  }
-
-  const batsmen = Object.values(batsmanMap)
-    .sort((a, b) => b.runs - a.runs)
-    .slice(0, 5)
-
-  const bowlers = Object.values(bowlerMap)
-    .sort((a, b) => b.wickets - a.wickets || a.runs - b.runs)
-    .slice(0, 5)
+  const batsmen = Object.values(batsmanMap).sort((a, b) => b.runs - a.runs).slice(0, 5)
+  const bowlers = Object.values(bowlerMap).sort((a, b) => b.wickets - a.wickets).slice(0, 5)
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-      {/* Batsmen */}
       <div className="card">
         <div className="flex items-center gap-2 mb-4">
           <User className="w-5 h-5 text-neon-green" />
@@ -89,13 +58,10 @@ export default function PlayerStats() {
               <span className="text-right text-white/50">{b.fours}/{b.sixes}</span>
             </div>
           ))}
-          {batsmen.length === 0 && (
-            <p className="text-white/30 text-sm text-center py-4">No data yet</p>
-          )}
+          {batsmen.length === 0 && <p className="text-white/30 text-sm text-center py-4">No data yet</p>}
         </div>
       </div>
 
-      {/* Bowlers */}
       <div className="card">
         <div className="flex items-center gap-2 mb-4">
           <Target className="w-5 h-5 text-neon-green" />
@@ -115,9 +81,7 @@ export default function PlayerStats() {
               <span className="text-right text-white/50">{b.runs}</span>
             </div>
           ))}
-          {bowlers.length === 0 && (
-            <p className="text-white/30 text-sm text-center py-4">No data yet</p>
-          )}
+          {bowlers.length === 0 && <p className="text-white/30 text-sm text-center py-4">No data yet</p>}
         </div>
       </div>
     </div>

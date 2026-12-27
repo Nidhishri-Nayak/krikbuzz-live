@@ -28,44 +28,46 @@ export const useMatchStore = create<MatchState>((set, get) => ({
 
   addBall: (ball) => {
     const { balls, lastSeq } = get()
-    // Dedup by seq
-    if (ball.seq <= lastSeq) return
+    if (!ball || ball.seq <= lastSeq) return
     const newBall: Ball = {
       id: ball.seq,
-      match_id: ball.match_id,
+      match_id: ball.match_id || 'demo',
       seq: ball.seq,
-      innings: ball.innings,
-      over: ball.over,
-      ball_in_over: ball.ball,
-      is_legal: ball.is_legal,
-      runs_off_bat: ball.runs_off_bat,
-      extras: ball.extras,
+      innings: ball.innings || 1,
+      over: ball.over || 0,
+      ball_in_over: ball.ball || 0,
+      is_legal: ball.is_legal !== false,
+      runs_off_bat: ball.runs_off_bat || 0,
+      extras: ball.extras || 0,
       extra_type: ball.extra_type,
-      total_runs: ball.runs,
-      is_wicket: ball.wicket,
+      total_runs: ball.runs || 0,
+      is_wicket: ball.wicket || false,
       wicket_type: ball.wicket_type,
       dismissed_batsman: ball.dismissed_batsman,
       batsman: ball.batsman,
       bowler: ball.bowler,
       non_striker: undefined,
-      score_runs: ball.score_runs,
-      score_wickets: ball.score_wickets,
-      score_overs: ball.score_overs,
+      score_runs: ball.score_runs || 0,
+      score_wickets: ball.score_wickets || 0,
+      score_overs: ball.score_overs || 0,
       commentary: ball.commentary,
-      is_boundary: ball.is_boundary,
-      is_six: ball.is_six,
+      is_boundary: ball.is_boundary || false,
+      is_six: ball.is_six || false,
       created_at: new Date().toISOString(),
     }
-    set({ balls: [newBall, ...balls].slice(0, 300), lastSeq: ball.seq })
+    const safeBalls = Array.isArray(balls) ? balls : []
+    set({ balls: [newBall, ...safeBalls].slice(0, 300), lastSeq: ball.seq })
   },
 
   setBalls: (balls) => {
     const safeBalls = Array.isArray(balls) ? balls : []
-    const maxSeq = safeBalls.length > 0 ? Math.max(...safeBalls.map((b) => b.seq)) : 0
+    const maxSeq = safeBalls.length > 0
+      ? Math.max(...safeBalls.map((b) => b?.seq || 0))
+      : 0
     set({ balls: safeBalls, lastSeq: maxSeq })
   },
 
-  setActiveFans: (count) => set({ activeFans: count }),
+  setActiveFans: (count) => set({ activeFans: count || 0 }),
 
   setConnectionStatus: (status) =>
     set({ connectionStatus: status, isConnected: status === 'connected' }),

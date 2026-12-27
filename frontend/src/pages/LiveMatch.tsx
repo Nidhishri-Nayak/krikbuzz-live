@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { Brain, Target, MessageCircle, ArrowRight } from 'lucide-react'
-import { ChatMessage, TurningPoint, WsMessage } from '../types'
+import { ChatMessage, WsMessage } from '../types'
 import { useMatchStore } from '../store/matchStore'
 import { useWebSocket } from '../hooks/useWebSocket'
 import ScoreBoard from '../components/ScoreBoard'
@@ -19,7 +19,7 @@ import api from '../utils/api'
 
 export default function LiveMatch() {
   const { matchId = 'demo' } = useParams()
-  const { setMatch, setBalls, match } = useMatchStore()
+  const { setMatch, setBalls } = useMatchStore()
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([])
 
   useEffect(() => {
@@ -29,8 +29,8 @@ export default function LiveMatch() {
           api.get(`/matches/${matchId}`),
           api.get(`/matches/${matchId}/balls?since=0`),
         ])
-        setMatch(matchRes.data)
-        setBalls(ballsRes.data.balls)
+        if (matchRes.data) setMatch(matchRes.data)
+        if (ballsRes.data?.balls) setBalls(ballsRes.data.balls)
       } catch (err) {
         console.error('Failed to load match', err)
       }
@@ -51,13 +51,13 @@ export default function LiveMatch() {
       }])
     },
     onMatchEnd: () => {
-      api.get(`/matches/${matchId}`).then(r => setMatch(r.data))
+      api.get(`/matches/${matchId}`).then(r => { if (r.data) setMatch(r.data) })
     },
   })
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-6 space-y-4">
-      {/* Top bar */}
+      {/* Quick nav */}
       <div className="flex flex-wrap items-center gap-3">
         <Link to={`/match/${matchId}/intelligence`}
           className="flex items-center gap-1.5 text-sm bg-purple-500/10 border border-purple-500/30 text-purple-400 px-3 py-1.5 rounded-full hover:bg-purple-500/20 transition-all">
@@ -71,7 +71,6 @@ export default function LiveMatch() {
           className="flex items-center gap-1.5 text-sm bg-blue-500/10 border border-blue-500/30 text-blue-400 px-3 py-1.5 rounded-full hover:bg-blue-500/20 transition-all">
           <MessageCircle className="w-3.5 h-3.5" /> Fan Hub <ArrowRight className="w-3 h-3" />
         </Link>
-        {/* Voice Commentary toggle */}
         <div className="ml-auto">
           <VoiceCommentary />
         </div>
@@ -79,7 +78,6 @@ export default function LiveMatch() {
 
       {/* Main grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        {/* Left column */}
         <div className="lg:col-span-2 space-y-4">
           <ScoreBoard />
           <WinProbability />
@@ -89,8 +87,6 @@ export default function LiveMatch() {
           <Commentary />
           <MatchHighlights />
         </div>
-
-        {/* Right column */}
         <div className="space-y-4">
           <FanReactions />
           <AskMatch matchId={matchId} />

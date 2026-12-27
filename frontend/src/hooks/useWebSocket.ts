@@ -2,11 +2,16 @@ import { useEffect, useRef, useCallback } from 'react'
 import { useMatchStore } from '../store/matchStore'
 import { WsBallMessage, WsMessage } from '../types'
 
-const API_URL = import.meta.env.VITE_API_URL || ''
-const WS_BASE = (API_URL.startsWith('https') || window.location.protocol === 'https:') ? 'wss:' : 'ws:'
-const WS_HOST = API_URL
-  ? `${API_URL.replace(/^https?/, WS_BASE.replace(':', ''))}/ws`
-  : `${WS_BASE}//${window.location.host}/ws`
+function getWsUrl(matchId: string, lastSeq: number): string {
+  const apiUrl = import.meta.env.VITE_API_URL || ''
+  if (apiUrl) {
+    const wsBase = apiUrl.startsWith('https') ? 'wss' : 'ws'
+    const host = apiUrl.replace(/^https?:\/\//, '')
+    return `${wsBase}://${host}/ws?matchId=${matchId}&since=${lastSeq}`
+  }
+  const wsBase = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
+  return `${wsBase}//${window.location.host}/ws?matchId=${matchId}&since=${lastSeq}`
+}
 
 interface UseWebSocketOptions {
   matchId: string
@@ -29,13 +34,27 @@ export function useWebSocket({
   const reconnectTimer = useRef<number | null>(null)
   const isMounted = useRef(true)
   const { addBall, setActiveFans, setConnectionStatus, lastSeq } = useMatchStore()
+  const lastSeqRef = useRef(lastSeq)
+
+  useEffect(() => {
+    lastSeqRef.current = lastSeq
+  }, [lastSeq])
 
   const connect = useCallback(() => {
     if (!isMounted.current) return
-    setConnectionStatus('connecting')
+    if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) return
 
-    const url = `${WS_HOST}?matchId=${matchId}&since=${lastSeq}`
-    const ws = new WebSocket(url)
+    setConnectionStatus('connecting')
+    const url = getWsUrl(matchId, lastSeqRef.current)
+
+    let ws: WebSocket
+    try {
+      ws = new WebSocket(url)
+    } catch {
+      setConnectionStatus('error')
+      return
+    }
+
     wsRef.current = ws
 
     ws.onopen = () => {
@@ -51,13 +70,14 @@ export function useWebSocket({
       if (!isMounted.current) return
       try {
         const msg: WsMessage = JSON.parse(event.data)
+        if (!msg || !msg.type) return
 
         switch (msg.type) {
           case 'ball':
             addBall(msg as unknown as WsBallMessage)
             break
           case 'active_fans':
-            setActiveFans(msg.count as number)
+            setActiveFans((msg.count as number) || 0)
             break
           case 'turning_point':
             onTurningPoint?.(msg)
@@ -74,34 +94,29 @@ export function useWebSocket({
           case 'commentary_update':
             onCommentaryUpdate?.(msg)
             break
-          case 'pong':
-            break
         }
-      } catch (e) {
-        console.warn('WS parse error', e)
+      } catch {
+        // ignore parse errors
       }
     }
 
     ws.onclose = () => {
       if (!isMounted.current) return
       setConnectionStatus('disconnected')
-      // Reconnect with backoff
       reconnectTimer.current = window.setTimeout(() => {
-        connect()
+        if (isMounted.current) connect()
       }, 3000)
     }
 
     ws.onerror = () => {
       setConnectionStatus('error')
-      ws.close()
     }
-  }, [matchId, lastSeq])
+  }, [matchId])
 
   useEffect(() => {
     isMounted.current = true
     connect()
 
-    // Ping every 20s
     const pingInterval = setInterval(() => {
       if (wsRef.current?.readyState === WebSocket.OPEN) {
         wsRef.current.send(JSON.stringify({ type: 'ping' }))
@@ -116,5 +131,5 @@ export function useWebSocket({
     }
   }, [matchId])
 
-  return { ws: wsRef.current }
+  return {}
 }
