@@ -7,16 +7,15 @@ export default function LiveTicker() {
 
   if (!match || match.status !== 'live') return null
 
-  const innings = Array.isArray(match.innings_list) ? match.innings_list : []
-  const currentInn = innings.find((i) => i.innings_number === match.current_innings)
+  const currentInn = match.innings.find((i) => i.innings_number === match.current_innings)
   const safeBalls = Array.isArray(balls) ? balls : []
   const latestBall = safeBalls[0]
 
-  const runs = currentInn?.total_runs ?? 0
-  const wickets = currentInn?.total_wickets ?? 0
-  const overs = currentInn?.total_overs ?? 0
-  const rr = overs > 0 ? (runs / overs).toFixed(1) : '0.0'
-  const batting = match.current_innings === 1 ? match.team1 : match.team2
+  const runs = currentInn?.runs ?? 0
+  const wickets = currentInn?.wickets ?? 0
+  const overs = currentInn?.overs ?? '0.0'
+  const rr = currentInn?.run_rate ?? 0
+  const battingTeam = currentInn?.batting_team ?? match.team1
 
   return (
     <div className="bg-navy-900 border-b border-neon-green/20 py-2 px-4 overflow-hidden">
@@ -29,9 +28,7 @@ export default function LiveTicker() {
         </Link>
 
         <Link to="/match/demo" className="flex items-center gap-3 flex-shrink-0 hover:opacity-80">
-          <span className="text-sm font-medium text-white/60">
-            {batting?.short_name || 'IND'}
-          </span>
+          <span className="text-sm font-medium text-white/60">{battingTeam}</span>
           <AnimatePresence mode="wait">
             <motion.span
               key={`${runs}-${wickets}`}
@@ -42,7 +39,7 @@ export default function LiveTicker() {
               {runs}/{wickets}
             </motion.span>
           </AnimatePresence>
-          <span className="text-white/40 text-sm">({Number(overs).toFixed(1)} ov)</span>
+          <span className="text-white/40 text-sm">({overs} ov)</span>
         </Link>
 
         <span className="text-white/20">|</span>
@@ -62,9 +59,7 @@ export default function LiveTicker() {
                 transition={{ duration: 0.4 }}
                 className="text-sm text-white/70 truncate"
               >
-                <span className="text-white/30 mr-2">
-                  {latestBall.over}.{latestBall.ball_in_over}
-                </span>
+                <span className="text-white/30 mr-2">{latestBall.over}.{latestBall.ball_in_over}</span>
                 {latestBall.commentary}
               </motion.p>
             </div>
@@ -72,11 +67,9 @@ export default function LiveTicker() {
         )}
 
         <div className="flex-shrink-0">
-          <span
-            className={`w-2 h-2 rounded-full inline-block ${
-              connectionStatus === 'connected' ? 'bg-neon-green' : 'bg-red-500'
-            }`}
-          />
+          <span className={`w-2 h-2 rounded-full inline-block ${
+            connectionStatus === 'connected' ? 'bg-neon-green animate-pulse' : 'bg-red-500'
+          }`} />
         </div>
       </div>
     </div>
