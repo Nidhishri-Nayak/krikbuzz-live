@@ -15,7 +15,17 @@ interface ChatMsg {
   user_id: number
   text: string
   created_at: string
-  local?: boolean
+}
+
+// Normalize any chat message format
+function normalizeMsg(raw: any): ChatMsg {
+  return {
+    id: raw.id ?? Date.now(),
+    user_name: raw.user_name ?? raw.name ?? raw.userName ?? 'Fan',
+    user_id: raw.user_id ?? raw.userId ?? 0,
+    text: raw.text ?? raw.message ?? '',
+    created_at: raw.created_at ?? raw.createdAt ?? new Date().toISOString(),
+  }
 }
 
 export default function Community() {
@@ -29,11 +39,12 @@ export default function Community() {
   const bottomRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    // Load match data
+    // Load match
     api.get(`/matches/${matchId}`)
       .then(r => { if (r?.data) setMatch(r.data) })
       .catch(() => {})
 
+    // Load balls
     api.get(`/matches/${matchId}/balls?since=0`)
       .then(r => {
         const raw = r?.data
@@ -42,32 +53,27 @@ export default function Community() {
       })
       .catch(() => {})
 
-    // Load chat history
+    // Load chat - handles { messages: [] } format
     api.get(`/matches/${matchId}/chat`)
       .then(r => {
         const raw = r?.data
-        const list = Array.isArray(raw) ? raw : (Array.isArray(raw?.messages) ? raw.messages : [])
-        setMessages(list)
+        const list = Array.isArray(raw) ? raw
+          : Array.isArray(raw?.messages) ? raw.messages
+          : Array.isArray(raw?.chats) ? raw.chats
+          : []
+        setMessages(list.map(normalizeMsg))
       })
-      .catch(() => {
-        // Chat not available — start empty
-        setMessages([])
-      })
+      .catch(() => setMessages([]))
   }, [matchId])
 
+  // WebSocket chat messages
   useWebSocket({
     matchId,
     onChat: (data: any) => {
+      const msg = normalizeMsg(data)
       setMessages(prev => {
-        const newMsg: ChatMsg = {
-          id: data.id ?? Date.now(),
-          user_name: data.user_name ?? data.userName ?? 'Fan',
-          user_id: data.user_id ?? data.userId ?? 0,
-          text: data.text ?? '',
-          created_at: data.created_at ?? data.createdAt ?? new Date().toISOString(),
-        }
-        if (prev.some(m => m.id === newMsg.id)) return prev
-        return [...prev, newMsg]
+        if (prev.some(m => m.id === msg.id)) return prev
+        return [...prev, msg]
       })
     },
   })
@@ -85,21 +91,25 @@ export default function Community() {
 
     try {
       const res = await api.post(`/matches/${matchId}/chat`, { text: msgText })
-      const newMsg: ChatMsg = {
-        id: res?.data?.id ?? Date.now(),
+      // Add the sent message to the list immediately
+      const newMsg: ChatMsg = normalizeMsg({
+        id: res?.data?.id ?? res?.data?.message?.id ?? Date.now(),
         user_name: user.name,
         user_id: user.id,
         text: msgText,
         created_at: new Date().toISOString(),
-      }
-      setMessages(prev => [...prev, newMsg])
+      })
+      setMessages(prev => {
+        if (prev.some(m => m.id === newMsg.id)) return prev
+        return [...prev, newMsg]
+      })
     } catch (err: any) {
       const status = err?.response?.status
       if (status === 429) {
         setError('Slow down! Max 5 messages per 10 seconds.')
+        setText(msgText) // restore text
       } else if (status === 422) {
         setError('Message rejected by moderation.')
-        // Don't add locally
       } else {
         // Add locally even if API fails
         const newMsg: ChatMsg = {
@@ -108,7 +118,6 @@ export default function Community() {
           user_id: user.id,
           text: msgText,
           created_at: new Date().toISOString(),
-          local: true,
         }
         setMessages(prev => [...prev, newMsg])
       }
@@ -118,13 +127,12 @@ export default function Community() {
   }
 
   const getColor = (name: string) => {
-    const hash = name.split('').reduce((acc, c) => acc + c.charCodeAt(0), 0)
+    const hash = (name ?? 'F').split('').reduce((acc, c) => acc + c.charCodeAt(0), 0)
     return `hsl(${(hash * 47) % 360}, 60%, 45%)`
   }
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-6 space-y-4">
-      {/* Header */}
       <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}
         className="flex items-center gap-3">
         <Users className="w-7 h-7 text-blue-400" />
@@ -139,12 +147,8 @@ export default function Community() {
       </motion.div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        {/* Score sidebar */}
-        <div>
-          <ScoreBoard />
-        </div>
+        <div><ScoreBoard /></div>
 
-        {/* Chat */}
         <div className="lg:col-span-2">
           <div className="card flex flex-col h-[560px]">
             <div className="flex items-center gap-2 mb-4 flex-shrink-0">
@@ -170,12 +174,10 @@ export default function Community() {
                         initial={{ opacity: 0, y: 5 }}
                         animate={{ opacity: 1, y: 0 }}
                         className={`flex gap-2 ${isMe ? 'flex-row-reverse' : 'flex-row'}`}>
-                        {/* Avatar */}
                         <div className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0 text-white"
-                          style={{ background: getColor(msg.user_name ?? 'F') }}>
+                          style={{ background: getColor(msg.user_name) }}>
                           {(msg.user_name ?? 'F')[0]?.toUpperCase()}
                         </div>
-                        {/* Bubble */}
                         <div className={`max-w-[75%] rounded-2xl px-3 py-2 ${
                           isMe
                             ? 'bg-neon-green/10 border border-neon-green/20 rounded-br-sm'
@@ -183,7 +185,6 @@ export default function Community() {
                         }`}>
                           <p className={`text-xs font-semibold mb-0.5 ${isMe ? 'text-neon-green' : 'text-white/50'}`}>
                             {isMe ? 'You' : msg.user_name}
-                            {msg.local && <span className="text-white/20 ml-1">(local)</span>}
                           </p>
                           <p className="text-sm text-white/90 break-words">{msg.text}</p>
                           <p className="text-xs text-white/20 mt-0.5">
@@ -218,11 +219,8 @@ export default function Community() {
                     maxLength={500}
                     disabled={loading}
                   />
-                  <button
-                    onClick={send}
-                    disabled={!text.trim() || loading}
-                    className="btn-primary py-2.5 px-4 flex-shrink-0 disabled:opacity-50"
-                  >
+                  <button onClick={send} disabled={!text.trim() || loading}
+                    className="btn-primary py-2.5 px-4 flex-shrink-0 disabled:opacity-50">
                     {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
                   </button>
                 </div>
