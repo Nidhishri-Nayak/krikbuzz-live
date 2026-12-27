@@ -2,19 +2,31 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { Zap, Radio, Brain, Users, TrendingUp, Shield, ChevronRight, Activity, Trophy, MessageCircle } from 'lucide-react'
-import { Match } from '../types'
 import api from '../utils/api'
+import { normalizeMatch } from '../store/matchStore'
 
-function MatchCard({ match }: { match: Match }) {
+function MatchCard({ raw }: { raw: any }) {
+  const match = normalizeMatch(raw)
+  if (!match) return null
+
   const innings = Array.isArray(match.innings_list) ? match.innings_list : []
   const isLive = match.status === 'live'
+  const teams = raw.teams || []
+  const t1name = match.team1?.name ?? teams[0] ?? 'Team 1'
+  const t2name = match.team2?.name ?? teams[1] ?? 'Team 2'
+  const t1color = match.team1?.color ?? '#00ff88'
+  const t2color = match.team2?.color ?? '#fbbf24'
+
+  // For legacy API: use raw score data
+  const rawScore = raw.score
+  const inn1runs = innings[0]?.total_runs ?? rawScore?.runs ?? null
+  const inn1wkts = innings[0]?.total_wickets ?? rawScore?.wickets ?? null
+  const inn1overs = innings[0]?.total_overs ?? rawScore?.overs ?? null
 
   return (
     <Link to={`/match/${match.id}`}>
-      <motion.div
-        whileHover={{ scale: 1.02, y: -2 }}
-        className="card cursor-pointer hover:border-neon-green/30 transition-all"
-      >
+      <motion.div whileHover={{ scale: 1.02, y: -2 }}
+        className="card cursor-pointer hover:border-neon-green/30 transition-all">
         <div className="flex items-center justify-between mb-3">
           {isLive && (
             <span className="live-badge">
@@ -34,33 +46,36 @@ function MatchCard({ match }: { match: Match }) {
         <h3 className="font-bold text-white mb-3">{match.title}</h3>
 
         <div className="space-y-2">
-          {[match.team1, match.team2].map((team, idx) => {
-            const inn = innings[idx]
-            return (
-              <div key={idx} className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <div className="w-3 h-3 rounded-full" style={{ background: team?.color || '#fff' }} />
-                  <span className="text-sm font-medium">{team?.name || `Team ${idx + 1}`}</span>
-                </div>
-                {inn ? (
-                  <span className="font-bold text-white">
-                    {inn.total_runs}/{inn.total_wickets}
-                    <span className="text-white/40 font-normal text-xs ml-1">
-                      ({Number(inn.total_overs).toFixed(1)})
-                    </span>
-                  </span>
-                ) : (
-                  <span className="text-white/20 text-sm">Yet to bat</span>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <div className="w-3 h-3 rounded-full" style={{ background: t1color }} />
+              <span className="text-sm font-medium">{t1name}</span>
+            </div>
+            {inn1runs !== null ? (
+              <span className="font-bold text-white">
+                {inn1runs}/{inn1wkts ?? 0}
+                {inn1overs !== null && (
+                  <span className="text-white/40 font-normal text-xs ml-1">({Number(inn1overs).toFixed(1)})</span>
                 )}
-              </div>
-            )
-          })}
+              </span>
+            ) : <span className="text-white/20 text-sm">Yet to bat</span>}
+          </div>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <div className="w-3 h-3 rounded-full" style={{ background: t2color }} />
+              <span className="text-sm font-medium">{t2name}</span>
+            </div>
+            {innings[1] ? (
+              <span className="font-bold text-white">
+                {innings[1].total_runs}/{innings[1].total_wickets}
+                <span className="text-white/40 font-normal text-xs ml-1">({Number(innings[1].total_overs).toFixed(1)})</span>
+              </span>
+            ) : <span className="text-white/20 text-sm">Yet to bat</span>}
+          </div>
         </div>
 
         {match.result && (
-          <p className="mt-3 text-sm text-neon-green font-medium border-t border-white/5 pt-2">
-            {match.result}
-          </p>
+          <p className="mt-3 text-sm text-neon-green font-medium border-t border-white/5 pt-2">{match.result}</p>
         )}
 
         <div className="mt-3 flex items-center text-neon-green text-sm font-medium">
@@ -73,14 +88,15 @@ function MatchCard({ match }: { match: Match }) {
 }
 
 export default function Home() {
-  const [matches, setMatches] = useState<Match[]>([])
+  const [matches, setMatches] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     api.get('/matches')
       .then((res) => {
         const data = res.data
-        setMatches(Array.isArray(data) ? data : [])
+        const list = Array.isArray(data) ? data : (Array.isArray(data?.matches) ? data.matches : [])
+        setMatches(list)
       })
       .catch(() => setMatches([]))
       .finally(() => setLoading(false))
@@ -101,7 +117,6 @@ export default function Home() {
 
   return (
     <div className="min-h-screen">
-      {/* Hero */}
       <section className="relative overflow-hidden py-20 md:py-28 px-4">
         <div className="absolute inset-0 opacity-10" style={{
           backgroundImage: 'radial-gradient(circle at 20% 50%, #00ff88 0%, transparent 50%), radial-gradient(circle at 80% 50%, #0a4b8c 0%, transparent 50%)',
@@ -131,14 +146,11 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Matches */}
       <section className="max-w-7xl mx-auto px-4 py-12">
         {loading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {[1, 2, 3].map((i) => (
-              <div key={i} className="card animate-pulse">
-                <div className="h-32 bg-white/5 rounded-xl" />
-              </div>
+              <div key={i} className="card animate-pulse"><div className="h-32 bg-white/5 rounded-xl" /></div>
             ))}
           </div>
         ) : (
@@ -150,7 +162,7 @@ export default function Home() {
                   <h2 className="text-xl font-bold">Live Now</h2>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {liveMatches.map((m) => <MatchCard key={m.id} match={m} />)}
+                  {liveMatches.map((m) => <MatchCard key={m.id} raw={m} />)}
                 </div>
               </div>
             )}
@@ -158,7 +170,7 @@ export default function Home() {
               <div className="mb-10">
                 <h2 className="text-xl font-bold mb-4">Upcoming</h2>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {upcomingMatches.map((m) => <MatchCard key={m.id} match={m} />)}
+                  {upcomingMatches.map((m) => <MatchCard key={m.id} raw={m} />)}
                 </div>
               </div>
             )}
@@ -166,7 +178,7 @@ export default function Home() {
               <div className="mb-10">
                 <h2 className="text-xl font-bold mb-4">Recent Results</h2>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {completedMatches.slice(0, 3).map((m) => <MatchCard key={m.id} match={m} />)}
+                  {completedMatches.slice(0, 3).map((m) => <MatchCard key={m.id} raw={m} />)}
                 </div>
               </div>
             )}
@@ -174,22 +186,17 @@ export default function Home() {
               <div className="text-center py-16">
                 <Activity className="w-16 h-16 mx-auto text-neon-green/30 mb-4" />
                 <h3 className="text-xl font-bold text-white/60 mb-2">Starting up...</h3>
-                <p className="text-white/30 mb-4">The demo match simulator is initializing. This can take 30 seconds on first load.</p>
-                <button onClick={() => window.location.reload()} className="btn-secondary text-sm py-2 px-4">
-                  Refresh
-                </button>
+                <p className="text-white/30 mb-4">The backend is warming up. First load takes 30 seconds on free hosting.</p>
+                <button onClick={() => window.location.reload()} className="btn-secondary text-sm py-2 px-4">Refresh</button>
               </div>
             )}
           </>
         )}
       </section>
 
-      {/* Features */}
       <section className="max-w-7xl mx-auto px-4 py-12 border-t border-white/5">
         <div className="text-center mb-10">
-          <h2 className="text-3xl font-black mb-3">
-            Built for <span className="text-neon-green">True Cricket Fans</span>
-          </h2>
+          <h2 className="text-3xl font-black mb-3">Built for <span className="text-neon-green">True Cricket Fans</span></h2>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {features.map((f, i) => (
@@ -204,7 +211,6 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Footer */}
       <footer className="border-t border-white/5 mt-16 py-8 px-4 text-center">
         <div className="flex items-center justify-center gap-2 mb-2">
           <Zap className="w-5 h-5 text-neon-green" />

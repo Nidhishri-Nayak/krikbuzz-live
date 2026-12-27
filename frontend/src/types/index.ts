@@ -45,6 +45,9 @@ export interface Match {
   team1?: Team
   team2?: Team
   innings_list: InningsData[]
+  // legacy fields from alternate backend
+  teams?: string[]
+  oversPerInnings?: number
 }
 
 export interface Ball {
@@ -77,26 +80,35 @@ export interface Ball {
 export interface WsBallMessage {
   type: 'ball'
   seq: number
-  match_id: string
+  match_id?: string
+  matchId?: string
   innings: number
   over: number
-  ball: number
-  runs: number
-  runs_off_bat: number
-  extras: number
+  ball?: number
+  ballInOver?: number
+  runs?: number
+  runs_off_bat?: number
+  runsBat?: number
+  extras?: number
   extra_type?: string
-  wicket: boolean
+  extraType?: string
+  wicket?: boolean
   wicket_type?: string
+  wicketKind?: string
   dismissed_batsman?: string
+  dismissed?: string
   batsman?: string
+  batter?: string
   bowler?: string
-  is_boundary: boolean
-  is_six: boolean
-  score_runs: number
-  score_wickets: number
-  score_overs: number
+  is_boundary?: boolean
+  is_six?: boolean
+  score_runs?: number
+  score_wickets?: number
+  score_overs?: number
   commentary?: string
-  is_legal: boolean
+  is_legal?: boolean
+  legal?: boolean
+  battingTeam?: string
 }
 
 export interface WsMessage {

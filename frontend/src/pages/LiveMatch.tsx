@@ -1,8 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { useParams, Link } from 'react-router-dom'
-import { motion } from 'framer-motion'
 import { Brain, Target, MessageCircle, ArrowRight } from 'lucide-react'
-import { ChatMessage, WsMessage } from '../types'
 import { useMatchStore } from '../store/matchStore'
 import { useWebSocket } from '../hooks/useWebSocket'
 import ScoreBoard from '../components/ScoreBoard'
@@ -20,44 +18,33 @@ import api from '../utils/api'
 export default function LiveMatch() {
   const { matchId = 'demo' } = useParams()
   const { setMatch, setBalls } = useMatchStore()
-  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([])
 
   useEffect(() => {
     const load = async () => {
       try {
-        const [matchRes, ballsRes] = await Promise.all([
-          api.get(`/matches/${matchId}`),
-          api.get(`/matches/${matchId}/balls?since=0`),
-        ])
+        const matchRes = await api.get(`/matches/${matchId}`)
         if (matchRes.data) setMatch(matchRes.data)
-        if (ballsRes.data?.balls) setBalls(ballsRes.data.balls)
-      } catch (err) {
-        console.error('Failed to load match', err)
+      } catch (e) {
+        console.error('match load error', e)
+      }
+      try {
+        const ballsRes = await api.get(`/matches/${matchId}/balls?since=0`)
+        const raw = ballsRes.data
+        const list = Array.isArray(raw) ? raw : (Array.isArray(raw?.balls) ? raw.balls : [])
+        setBalls(list)
+      } catch (e) {
+        console.error('balls load error', e)
       }
     }
     load()
+    const interval = setInterval(load, 30000)
+    return () => clearInterval(interval)
   }, [matchId])
 
-  useWebSocket({
-    matchId,
-    onChat: (data: WsMessage) => {
-      setChatMessages(prev => [...prev, {
-        id: data.id as number,
-        match_id: matchId,
-        user_id: data.user_id as number,
-        user_name: data.user_name as string,
-        text: data.text as string,
-        created_at: data.created_at as string,
-      }])
-    },
-    onMatchEnd: () => {
-      api.get(`/matches/${matchId}`).then(r => { if (r.data) setMatch(r.data) })
-    },
-  })
+  useWebSocket({ matchId })
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-6 space-y-4">
-      {/* Quick nav */}
       <div className="flex flex-wrap items-center gap-3">
         <Link to={`/match/${matchId}/intelligence`}
           className="flex items-center gap-1.5 text-sm bg-purple-500/10 border border-purple-500/30 text-purple-400 px-3 py-1.5 rounded-full hover:bg-purple-500/20 transition-all">
@@ -76,7 +63,6 @@ export default function LiveMatch() {
         </div>
       </div>
 
-      {/* Main grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <div className="lg:col-span-2 space-y-4">
           <ScoreBoard />
