@@ -1,0 +1,108 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+  
+  html {
+    scroll-behavior: smooth;
+  }
+  
+  body {
+    @apply bg-navy-950 text-white font-sans antialiased;
+    background: linear-gradient(135deg, #050d1a 0%, #0a1628 50%, #050d1a 100%);
+    min-height: 100vh;
+  }
+
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #0a1628;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #00ff8844;
+    border-radius: 3px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #00ff88;
+  }
+}
+
+@layer components {
+  .neon-text {
+    @apply text-neon-green;
+    text-shadow: 0 0 10px #00ff88, 0 0 20px #00ff8866;
+  }
+  
+  .neon-border {
+    border: 1px solid #00ff8833;
+    box-shadow: 0 0 10px #00ff8811, inset 0 0 10px #00ff8808;
+  }
+  
+  .card {
+    @apply bg-gradient-to-br from-navy-800 to-navy-900 rounded-2xl p-6 neon-border;
+  }
+  
+  .btn-primary {
+    @apply bg-neon-green text-navy-950 font-bold py-3 px-6 rounded-xl 
+           hover:bg-neon-300 transition-all duration-200 
+           active:scale-95 shadow-lg;
+    box-shadow: 0 0 20px #00ff8844;
+  }
+
+  .btn-secondary {
+    @apply border border-neon-green text-neon-green font-semibold py-3 px-6 rounded-xl
+           hover:bg-neon-green hover:text-navy-950 transition-all duration-200;
+  }
+
+  .live-badge {
+    @apply inline-flex items-center gap-1.5 bg-red-500 text-white text-xs font-bold 
+           px-2.5 py-1 rounded-full uppercase tracking-wider;
+  }
+
+  .stat-card {
+    @apply bg-navy-800 rounded-xl p-4 border border-white/5;
+  }
+
+  .input {
+    @apply bg-navy-800 border border-white/10 rounded-xl px-4 py-3 text-white 
+           placeholder-white/30 focus:outline-none focus:border-neon-green/50 
+           focus:ring-1 focus:ring-neon-green/30 transition-all w-full;
+  }
+}
+
+/* Neon glow animations */
+@keyframes neon-pulse {
+  0%, 100% { box-shadow: 0 0 5px #00ff88, 0 0 10px #00ff88; }
+  50% { box-shadow: 0 0 10px #00ff88, 0 0 25px #00ff88, 0 0 50px #00ff8844; }
+}
+
+.glow-neon {
+  animation: neon-pulse 2s ease-in-out infinite;
+}
+
+/* Ball delivery animation */
+@keyframes ball-pop {
+  0% { transform: scale(0.5); opacity: 0; }
+  60% { transform: scale(1.1); }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.ball-pop {
+  animation: ball-pop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Score update flash */
+@keyframes score-flash {
+  0% { background: #00ff8844; }
+  100% { background: transparent; }
+}
+
+.score-flash {
+  animation: score-flash 1s ease-out;
+}
