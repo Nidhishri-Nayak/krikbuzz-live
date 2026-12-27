@@ -10,12 +10,24 @@ from app.core.config import get_settings
 
 settings = get_settings()
 
+
+def _fix_url(url: str) -> str:
+    """Ensure URL uses asyncpg driver."""
+    if url.startswith("postgres://"):
+        url = url.replace("postgres://", "postgresql+asyncpg://", 1)
+    elif url.startswith("postgresql://"):
+        url = url.replace("postgresql://", "postgresql+asyncpg://", 1)
+    elif not url.startswith("postgresql+asyncpg://"):
+        url = url.replace("postgresql+", "postgresql+asyncpg+", 1)
+    return url
+
+
 engine = create_async_engine(
-    settings.DATABASE_URL,
-    pool_size=20,
-    max_overflow=10,
+    _fix_url(settings.DATABASE_URL),
+    pool_size=10,
+    max_overflow=5,
     pool_pre_ping=True,
-    echo=settings.ENVIRONMENT == "development",
+    echo=False,
 )
 
 AsyncSessionLocal = async_sessionmaker(
