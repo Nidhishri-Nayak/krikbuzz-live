@@ -24,7 +24,7 @@ export default function Predict() {
       setMatch(m.data)
       setBalls(b.data.balls)
       setLeaderboard(l.data.entries || [])
-    })
+    }).catch((e) => console.error('match load error', e))
   }, [matchId])
 
   useWebSocket({ matchId })

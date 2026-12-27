@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { useState, useEffect, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { MessageCircle, Send, Users, Loader2 } from 'lucide-react'
@@ -24,8 +25,8 @@ export default function FanChat({ matchId, wsMessages }: Props) {
   // Load chat history
   useEffect(() => {
     api.get(`/matches/${matchId}/chat`).then((res) => {
-      setMessages(res.data)
-    })
+      setMessages(Array.isArray(res.data) ? res.data : [])
+    }).catch(() => setError('Could not load chat.'))
   }, [matchId])
 
   // Add incoming WS chat messages
@@ -158,9 +159,9 @@ export default function FanChat({ matchId, wsMessages }: Props) {
         </div>
       ) : (
         <div className="mt-3 text-center text-sm text-white/40 bg-white/3 rounded-xl py-3">
-          <a href="/login" className="text-neon-green hover:underline">
+          <Link to="/login" className="text-neon-green hover:underline">
             Log in
-          </a>{' '}
+          </Link>{' '}
           to join the conversation
         </div>
       )}

@@ -27,7 +27,7 @@ export default function Intelligence() {
     ]).then(([m, b]) => {
       setMatch(m.data)
       setBalls(b.data.balls)
-    })
+    }).catch((e) => console.error('match load error', e))
   }, [matchId])
 
   useWebSocket({

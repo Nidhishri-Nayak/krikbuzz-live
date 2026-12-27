@@ -17,7 +17,13 @@ api.interceptors.request.use((config) => {
 })
 
 api.interceptors.response.use(
-  (res) => res,
+  (res) => {
+    // A wrong API address often returns a web page instead of data
+    if (typeof res.data !== 'object' || res.data === null) {
+      return Promise.reject(new Error(`API did not return JSON: ${res.config.url}. Check VITE_API_URL.`))
+    }
+    return res
+  },
   (err) => {
     if (err.response?.status === 401) {
       const url = err.config?.url || ''

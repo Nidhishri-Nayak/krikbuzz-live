@@ -30,8 +30,8 @@ export default function TurningPoints({ matchId, liveEvents = [] }: Props) {
 
   useEffect(() => {
     api.get(`/matches/${matchId}/events`).then((res) => {
-      setEvents(res.data)
-    })
+      setEvents(Array.isArray(res.data) ? res.data : [])
+    }).catch((e) => console.error('events load error', e))
   }, [matchId])
 
   // Add live events

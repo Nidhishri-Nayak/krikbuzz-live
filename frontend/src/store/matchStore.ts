@@ -16,8 +16,8 @@ function normalizeBall(raw: any): Ball {
   const wicket_type = raw.wicket_type ?? raw.wicketKind ?? null
   const dismissed = raw.dismissed_batsman ?? raw.dismissed ?? null
   const batsman = raw.batsman ?? raw.batter ?? null
-  const is_boundary = raw.is_boundary ?? (runs_off_bat === 4) ?? false
-  const is_six = raw.is_six ?? (runs_off_bat === 6) ?? false
+  const is_boundary = raw.is_boundary ?? runs_off_bat === 4
+  const is_six = raw.is_six ?? runs_off_bat === 6
 
   return {
     id: raw.id ?? raw.seq,

@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
 import { Target, Lock, CheckCircle, XCircle, Trophy } from 'lucide-react'
@@ -88,9 +89,9 @@ export default function PredictionPanel({ matchId }: Props) {
             <p className="text-white/40 text-sm mb-3">
               Log in to make predictions and earn points
             </p>
-            <a href="/login" className="btn-primary text-sm py-2 px-5">
+            <Link to="/login" className="btn-primary text-sm py-2 px-5">
               Login to Predict
-            </a>
+            </Link>
           </div>
         ) : (
           <>

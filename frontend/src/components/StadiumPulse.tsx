@@ -57,7 +57,7 @@ export default function StadiumPulse({ matchId }: Props) {
     const fetch = async () => {
       try {
         const { data: d } = await api.get(`/matches/${matchId}/pulse`)
-        setData(d)
+        if (Array.isArray(d?.over_data) && d.innings1_momentum && d.innings2_momentum) setData(d)
       } catch {}
       setLoading(false)
     }

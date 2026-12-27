@@ -21,7 +21,7 @@ export default function Community() {
     ]).then(([m, b]) => {
       setMatch(m.data)
       setBalls(b.data.balls)
-    })
+    }).catch((e) => console.error('match load error', e))
   }, [matchId])
 
   useWebSocket({
