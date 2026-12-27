@@ -1,56 +1,47 @@
 import { useEffect, useRef, useState } from 'react'
 import { Volume2, VolumeX } from 'lucide-react'
-import { useMatchStore } from '../store/matchStore'
+import { useMatchStore, NormalizedBall } from '../store/matchStore'
 
 export default function VoiceCommentary() {
   const [enabled, setEnabled] = useState(false)
-  const [supported, setSupported] = useState(true)
   const lastSeqRef = useRef(0)
   const { balls } = useMatchStore()
 
   useEffect(() => {
-    if (!window.speechSynthesis) {
-      setSupported(false)
+    if (!enabled || balls.length === 0) return
+    const ball = balls[0]
+    if (!ball || ball.seq <= lastSeqRef.current) return
+    lastSeqRef.current = ball.seq
+
+    // Use actual commentary text if available
+    let text = ball.commentary
+    if (!text) {
+      if (ball.is_wicket) text = `Wicket! ${ball.dismissed_batsman || 'Batsman'} is ${ball.wicket_type || 'out'}!`
+      else if (ball.is_six) text = `Six! What a shot from ${ball.batsman || 'the batsman'}!`
+      else if (ball.is_boundary) text = `Four! Beautiful shot to the boundary!`
+      else if (ball.extra_type === 'wd' || ball.extra_type === 'wide') text = `Wide ball!`
+      else if (ball.extra_type === 'nb' || ball.extra_type === 'noball') text = `No ball!`
+      else if (ball.total_runs === 0) text = `Dot ball. Good delivery from ${ball.bowler || 'the bowler'}.`
+      else text = `${ball.total_runs} run${ball.total_runs !== 1 ? 's' : ''} off this delivery.`
     }
-  }, [])
 
-  useEffect(() => {
-    if (!enabled || !supported || balls.length === 0) return
-    const latest = balls[0]
-    if (!latest || latest.seq <= lastSeqRef.current) return
-    lastSeqRef.current = latest.seq
-
-    const text = latest.commentary || buildText(latest)
+    if (!window.speechSynthesis) return
+    window.speechSynthesis.cancel()
     const utter = new SpeechSynthesisUtterance(text)
     utter.rate = 1.1
     utter.pitch = 1.0
-    utter.volume = 0.9
-
-    // Pick a voice if available
+    utter.volume = 1.0
     const voices = window.speechSynthesis.getVoices()
-    const preferred = voices.find(v => v.lang === 'en-IN') ||
-                      voices.find(v => v.lang.startsWith('en'))
-    if (preferred) utter.voice = preferred
-
-    window.speechSynthesis.cancel()
+    const pref = voices.find(v => v.lang === 'en-IN') || voices.find(v => v.lang.startsWith('en'))
+    if (pref) utter.voice = pref
     window.speechSynthesis.speak(utter)
-  }, [balls, enabled])
+  }, [balls[0]?.seq, enabled])
 
-  const buildText = (ball: any) => {
-    if (ball.is_wicket) return `Wicket! ${ball.dismissed_batsman} is out!`
-    if (ball.is_six) return `Six! Massive hit by ${ball.batsman}!`
-    if (ball.is_boundary) return `Four! Beautiful shot!`
-    if (ball.extra_type === 'wide') return `Wide ball!`
-    if (ball.extra_type === 'noball') return `No ball!`
-    return `${ball.total_runs} run${ball.total_runs !== 1 ? 's' : ''}.`
-  }
-
-  if (!supported) return null
+  if (!window.speechSynthesis) return null
 
   return (
     <button
       onClick={() => setEnabled(!enabled)}
-      title={enabled ? 'Turn off voice commentary' : 'Turn on voice commentary'}
       className={`flex items-center gap-2 px-4 py-2 rounded-xl border text-sm font-medium transition-all ${
         enabled
           ? 'bg-neon-green/20 border-neon-green text-neon-green'
