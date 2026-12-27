@@ -209,21 +209,22 @@ export default function Community() {
             {/* Input */}
             <div className="mt-3 flex-shrink-0">
               {user ? (
-                <div className="flex gap-2">
+                <form onSubmit={e => { e.preventDefault(); send() }} className="flex gap-2">
                   <input
+                    type="text"
                     className="input flex-1 text-sm py-2.5"
                     placeholder="React to the match..."
                     value={text}
                     onChange={e => { setText(e.target.value); setError('') }}
-                    onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }}
                     maxLength={500}
                     disabled={loading}
+                    autoComplete="off"
                   />
-                  <button onClick={send} disabled={!text.trim() || loading}
+                  <button type="submit" disabled={!text.trim() || loading}
                     className="btn-primary py-2.5 px-4 flex-shrink-0 disabled:opacity-50">
                     {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
                   </button>
-                </div>
+                </form>
               ) : (
                 <div className="text-center py-3 bg-white/3 rounded-xl">
                   <p className="text-sm text-white/40">
