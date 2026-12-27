@@ -18,22 +18,36 @@ export default function LiveMatch() {
   const { matchId = 'demo' } = useParams()
   const { setMatch, setBalls } = useMatchStore()
 
-  const loadMatch = async () => {
-    try {
-      const r = await api.get(`/matches/${matchId}`)
-      if (r.data) setMatch(r.data)
-    } catch (e) { console.warn('match load:', e) }
+  const loadData = async () => {
+    // Load match state - try multiple endpoint patterns
+    const matchEndpoints = [
+      `/matches/${matchId}`,
+      `/matches/${matchId}/state`,
+    ]
+    for (const endpoint of matchEndpoints) {
+      try {
+        const r = await api.get(endpoint)
+        if (r.data) {
+          setMatch(r.data)
+          break
+        }
+      } catch { continue }
+    }
+
+    // Load balls
     try {
       const r = await api.get(`/matches/${matchId}/balls?since=0`)
       const raw = r.data
-      const list = Array.isArray(raw) ? raw : (Array.isArray(raw?.balls) ? raw.balls : [])
+      const list = Array.isArray(raw) ? raw
+        : Array.isArray(raw?.balls) ? raw.balls
+        : []
       if (list.length > 0) setBalls(list)
-    } catch (e) { console.warn('balls load:', e) }
+    } catch (e) { console.warn('balls:', e) }
   }
 
   useEffect(() => {
-    loadMatch()
-    const t = setInterval(loadMatch, 15000)
+    loadData()
+    const t = setInterval(loadData, 10000)
     return () => clearInterval(t)
   }, [matchId])
 
@@ -41,7 +55,6 @@ export default function LiveMatch() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-6 space-y-4">
-      {/* Nav */}
       <div className="flex flex-wrap items-center gap-3">
         <Link to={`/match/${matchId}/intelligence`}
           className="flex items-center gap-1.5 text-sm bg-purple-500/10 border border-purple-500/30 text-purple-400 px-3 py-1.5 rounded-full hover:bg-purple-500/20 transition-all">

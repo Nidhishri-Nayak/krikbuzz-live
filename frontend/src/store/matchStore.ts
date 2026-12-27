@@ -122,23 +122,32 @@ function normalizeInnings(raw: any): NormalizedInnings {
 
 export function normalizeMatchData(raw: any): NormalizedMatch | null {
   if (!raw) return null
-  // Format: { match, state, viewers }
-  const match = raw.match ?? raw
+
+  // Format 1: { match: {...}, state: {...}, viewers: N }
+  // Format 2: { id, title, teams, status, ... } flat
+  const matchMeta = raw.match ?? raw
   const state = raw.state ?? raw
-  const teams = match.teams ?? state.teams ?? []
-  const innings = (state.innings ?? []).map(normalizeInnings)
+
+  const teams = matchMeta.teams ?? state.teams ?? []
+  const innings = Array.isArray(state.innings) ? state.innings.map(normalizeInnings) : []
   const currentInn = state.currentInnings ?? state.current_innings ?? 1
   const target = state.target ?? null
   const rrr = state.requiredRunRate ?? state.required_run_rate ?? null
+  const result = state.result ?? raw.result ?? null
+
+  const team1 = teams[0] ?? matchMeta.team1?.name ?? 'Mumbai Mavericks'
+  const team2 = teams[1] ?? matchMeta.team2?.name ?? 'Chennai Chargers'
+  const title = matchMeta.title ?? `${team1} vs ${team2}`
+
   return {
-    id: match.id ?? 'demo',
-    title: match.title ?? `${teams[0] ?? 'Team 1'} vs ${teams[1] ?? 'Team 2'}`,
-    team1: teams[0] ?? 'Team 1',
-    team2: teams[1] ?? 'Team 2',
-    status: state.result !== null && state.result !== undefined ? 'completed' : 'live',
-    overs_per_innings: match.oversPerInnings ?? match.overs_per_innings ?? 20,
+    id: matchMeta.id ?? 'demo',
+    title,
+    team1,
+    team2,
+    status: result !== null ? 'completed' : 'live',
+    overs_per_innings: matchMeta.oversPerInnings ?? matchMeta.overs_per_innings ?? 20,
     current_innings: currentInn,
-    result: state.result ?? null,
+    result,
     innings,
     target,
     required_run_rate: rrr,

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useMatchStore } from '../store/matchStore'
 
@@ -13,18 +13,48 @@ interface Toast {
 export default function EventToast() {
   const { balls } = useMatchStore()
   const [toasts, setToasts] = useState<Toast[]>([])
+  // Track the initial load — don't show toasts for historical balls
+  const initializedRef = useRef(false)
+  const lastShownSeqRef = useRef(0)
 
   useEffect(() => {
     if (balls.length === 0) return
-    const ball = balls[0]
 
+    // On first load, record the latest seq but don't show any toasts
+    if (!initializedRef.current) {
+      initializedRef.current = true
+      lastShownSeqRef.current = balls[0]?.seq ?? 0
+      return
+    }
+
+    const ball = balls[0]
+    if (!ball || ball.seq <= lastShownSeqRef.current) return
+    lastShownSeqRef.current = ball.seq
+
+    // Only show toast for genuinely new balls
     let toast: Omit<Toast, 'id'> | null = null
+
     if (ball.is_wicket) {
-      toast = { title: 'WICKET!', subtitle: `${ball.dismissed_batsman || 'Batsman'} is ${ball.wicket_type || 'out'}! ${ball.bowler} strikes!`, color: 'from-red-700 to-red-900', emoji: '💥' }
+      toast = {
+        title: 'WICKET!',
+        subtitle: `${ball.dismissed_batsman || 'Batsman'} is ${ball.wicket_type || 'out'}! Bowled by ${ball.bowler || 'bowler'}.`,
+        color: 'from-red-700 to-red-900',
+        emoji: '💥',
+      }
     } else if (ball.is_six) {
-      toast = { title: 'SIX!', subtitle: `${ball.batsman || 'Batsman'} launches one over the ropes!`, color: 'from-yellow-600 to-orange-800', emoji: '🚀' }
+      toast = {
+        title: 'SIX!',
+        subtitle: `${ball.batsman || 'Batsman'} launches one over the ropes!`,
+        color: 'from-yellow-600 to-orange-800',
+        emoji: '🚀',
+      }
     } else if (ball.is_boundary) {
-      toast = { title: 'FOUR!', subtitle: `${ball.batsman || 'Batsman'} finds the gap!`, color: 'from-blue-600 to-blue-900', emoji: '⚡' }
+      toast = {
+        title: 'FOUR!',
+        subtitle: `${ball.batsman || 'Batsman'} finds the gap!`,
+        color: 'from-blue-600 to-blue-900',
+        emoji: '⚡',
+      }
     }
 
     if (toast) {
