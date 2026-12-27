@@ -13,7 +13,8 @@ function BallBadge({ ball }: { ball: Ball }) {
       'bg-blue-500/20 border-blue-500/50 text-blue-400': ball.is_boundary && !ball.is_six,
       'bg-yellow-500/20 border-yellow-500/50 text-yellow-400':
         ball.extra_type === 'wide' || ball.extra_type === 'noball',
-      'bg-white/5 border-white/10 text-white/60': !ball.is_wicket && !ball.is_six && !ball.is_boundary && !ball.extra_type,
+      'bg-white/5 border-white/10 text-white/60':
+        !ball.is_wicket && !ball.is_six && !ball.is_boundary && !ball.extra_type,
     }
   )
   const label = ball.is_wicket
@@ -25,11 +26,7 @@ function BallBadge({ ball }: { ball: Ball }) {
     : String(ball.total_runs)
 
   return (
-    <motion.div
-      initial={{ scale: 0 }}
-      animate={{ scale: 1 }}
-      className={cls}
-    >
+    <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} className={cls}>
       {label}
     </motion.div>
   )
@@ -46,26 +43,20 @@ export default function ScoreBoard() {
     )
   }
 
-  const currentInn = match.innings_list.find(
-    (i) => i.innings_number === match.current_innings
-  )
-  const prevInn = match.innings_list.find(
-    (i) => i.innings_number === match.current_innings - 1
-  )
+  const innings = Array.isArray(match.innings_list) ? match.innings_list : []
+  const currentInn = innings.find((i) => i.innings_number === match.current_innings)
 
-  const latestBall = balls[0]
   const runs = currentInn?.total_runs ?? 0
   const wickets = currentInn?.total_wickets ?? 0
   const overs = currentInn?.total_overs ?? 0
   const target = currentInn?.target
-
   const rr = overs > 0 ? (runs / overs).toFixed(2) : '0.00'
 
-  // Recent over (last 6 legal balls)
-  const legalBalls = balls.filter((b) => b.is_legal && b.innings === match.current_innings).slice(0, 6)
-
-  const batting = match.current_innings === 1 ? match.team1 : match.team2
-  const bowling = match.current_innings === 1 ? match.team2 : match.team1
+  const safeBalls = Array.isArray(balls) ? balls : []
+  const legalBalls = safeBalls
+    .filter((b) => b.is_legal && b.innings === match.current_innings)
+    .slice(0, 6)
+  const latestBall = safeBalls[0]
 
   return (
     <div className="card space-y-5">
@@ -86,7 +77,9 @@ export default function ScoreBoard() {
               Upcoming
             </span>
           )}
-          <span className="text-white/50 text-sm">{match.match_type} · {match.venue}</span>
+          <span className="text-white/50 text-sm">
+            {match.match_type} · {match.venue}
+          </span>
         </div>
         <div className="flex items-center gap-3 text-sm text-white/50">
           <span className="flex items-center gap-1.5">
@@ -96,7 +89,8 @@ export default function ScoreBoard() {
           <span
             className={clsx('flex items-center gap-1', {
               'text-neon-green': connectionStatus === 'connected',
-              'text-red-400': connectionStatus === 'disconnected' || connectionStatus === 'error',
+              'text-red-400':
+                connectionStatus === 'disconnected' || connectionStatus === 'error',
               'text-yellow-400': connectionStatus === 'connecting',
             })}
           >
@@ -109,7 +103,7 @@ export default function ScoreBoard() {
         </div>
       </div>
 
-      {/* Match title */}
+      {/* Title */}
       <div className="text-center">
         <h2 className="text-xl font-bold text-white">{match.title}</h2>
         {match.result && (
@@ -117,16 +111,17 @@ export default function ScoreBoard() {
         )}
       </div>
 
-      {/* Score display */}
+      {/* Scores */}
       <div className="grid grid-cols-2 gap-4">
         {[match.team1, match.team2].map((team, idx) => {
-          const inn = match.innings_list[idx]
+          const inn = innings[idx]
           const isCurrent = match.current_innings === idx + 1
           return (
             <motion.div
-              key={team?.id}
+              key={idx}
               className={clsx('rounded-xl p-4 text-center', {
-                'bg-neon-green/5 border border-neon-green/30': isCurrent && match.status === 'live',
+                'bg-neon-green/5 border border-neon-green/30':
+                  isCurrent && match.status === 'live',
                 'bg-white/3 border border-white/5': !isCurrent,
               })}
             >
@@ -149,7 +144,7 @@ export default function ScoreBoard() {
                     </motion.p>
                   </AnimatePresence>
                   <p className="text-white/40 text-xs mt-0.5">
-                    {inn.total_overs.toFixed(1)} overs
+                    {Number(inn.total_overs).toFixed(1)} overs
                     {inn.target ? ` • Target: ${inn.target}` : ''}
                   </p>
                 </div>
@@ -161,7 +156,7 @@ export default function ScoreBoard() {
         })}
       </div>
 
-      {/* Stats row */}
+      {/* Stats */}
       <div className="grid grid-cols-3 gap-3">
         <div className="stat-card text-center">
           <p className="text-white/40 text-xs mb-1">Run Rate</p>
@@ -190,12 +185,16 @@ export default function ScoreBoard() {
           <div className="flex items-center justify-between gap-4">
             <div>
               <p className="text-xs text-white/40 mb-0.5">Batting</p>
-              <p className="font-semibold text-white text-sm">{latestBall.batsman || '—'}</p>
+              <p className="font-semibold text-white text-sm">
+                {latestBall.batsman || '—'}
+              </p>
             </div>
             <Activity className="w-4 h-4 text-neon-green flex-shrink-0" />
             <div className="text-right">
               <p className="text-xs text-white/40 mb-0.5">Bowling</p>
-              <p className="font-semibold text-white text-sm">{latestBall.bowler || '—'}</p>
+              <p className="font-semibold text-white text-sm">
+                {latestBall.bowler || '—'}
+              </p>
             </div>
           </div>
         </div>

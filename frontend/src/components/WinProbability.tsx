@@ -14,7 +14,6 @@ function calcWinProb(
   totalOvers: number
 ): { team1: number; team2: number } {
   if (!target) {
-    // Innings 1: estimate based on run rate vs par
     const par = (oversDone / totalOvers) * 160
     const ahead = runsScored - par
     const wicketFactor = (10 - wickets) / 10
@@ -22,7 +21,6 @@ function calcWinProb(
     const t1 = Math.max(5, Math.min(95, raw))
     return { team1: Math.round(t1), team2: Math.round(100 - t1) }
   }
-  // Innings 2: runs needed vs resources
   const runsNeeded = target - runsScored
   const oversLeft = totalOvers - oversDone
   const wicketsLeft = 10 - wickets
@@ -38,14 +36,16 @@ function calcWinProb(
 export default function WinProbability() {
   const { balls, match } = useMatchStore()
 
-  if (!match || balls.length === 0) return null
+  if (!match) return null
+  const safeBalls = Array.isArray(balls) ? balls : []
+  if (safeBalls.length === 0) return null
 
-  const currentInn = match.innings_list.find(i => i.innings_number === match.current_innings)
+  const innings = Array.isArray(match.innings_list) ? match.innings_list : []
+  const currentInn = innings.find((i) => i.innings_number === match.current_innings)
   const target = currentInn?.target
 
-  // Build chart data from last 30 balls
-  const recent = [...balls].reverse().slice(-30)
-  const data = recent.map(b => {
+  const recent = [...safeBalls].reverse().slice(-30)
+  const data = recent.map((b) => {
     const prob = calcWinProb(
       b.score_runs, b.score_wickets, b.score_overs,
       target, match.overs_per_innings
@@ -69,13 +69,12 @@ export default function WinProbability() {
         <span className="text-xs text-white/30 ml-auto">Statistical estimate only</span>
       </div>
 
-      {/* Current prob bars */}
       {latest && (
         <div className="space-y-2 mb-4">
           {[
             { name: team1?.short_name || 'T1', prob: latest.team1, color: team1?.color || '#00ff88' },
             { name: team2?.short_name || 'T2', prob: latest.team2, color: '#fbbf24' },
-          ].map(t => (
+          ].map((t) => (
             <div key={t.name}>
               <div className="flex justify-between text-xs mb-1">
                 <span className="text-white/60 font-medium">{t.name}</span>
@@ -95,7 +94,6 @@ export default function WinProbability() {
         </div>
       )}
 
-      {/* Chart */}
       {data.length > 2 && (
         <div className="h-36">
           <ResponsiveContainer width="100%" height="100%">
@@ -114,7 +112,6 @@ export default function WinProbability() {
           </ResponsiveContainer>
         </div>
       )}
-
       <p className="text-xs text-white/20 italic text-center mt-2">
         Statistical model — not official cricket probability
       </p>

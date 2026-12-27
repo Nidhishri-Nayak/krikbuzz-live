@@ -18,14 +18,16 @@ api.interceptors.request.use((config) => {
   return config
 })
 
-// Auto-logout on 401
+// Only logout on 401 for auth-required actions, not for public endpoints
 api.interceptors.response.use(
   (res) => res,
   (err) => {
-    if (err.response?.status === 401) {
+    // Don't redirect on public endpoint 401s
+    const url = err.config?.url || ''
+    const isPublic = ['/matches', '/health', '/ask', '/chat', '/leaderboard', '/balls', '/pulse', '/events', '/summary'].some(p => url.includes(p))
+    if (err.response?.status === 401 && !isPublic) {
       localStorage.removeItem('krikbuzz_token')
       localStorage.removeItem('krikbuzz_user')
-      window.location.href = '/login'
     }
     return Promise.reject(err)
   }
